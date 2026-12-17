@@ -99,7 +99,7 @@ Delta history agree.
 | Principal | Gets |
 |---|---|
 | End users (groups) | `USE CATALOG`/`USE SCHEMA`, `SELECT` on `lakehouse`, `CAN_USE` on the warehouse, `CAN_RUN` on Genie, `CAN_USE` on the app, `EXECUTE` on the MCP services |
-| App service principal | Nothing: every call uses the user's token (scopes `serving.serving-endpoints`, `dashboards.genie`, `ai-gateway`) |
+| App service principal | Nothing: every call uses the user's token (scopes `dashboards.genie`, `ai-gateway`) |
 | Connection owner | `USE CONNECTION` (nobody else) |
 | Access Connector managed identity | `Storage Blob Data Contributor` on the one storage account |
 | MCP pull identity | `AcrPull` on the one registry |

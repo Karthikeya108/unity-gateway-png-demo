@@ -14,9 +14,9 @@ variables:
   app_mcp_services:
     description: MCP services the app connects to (comma-separated full names) — add new services here
     default: ops_demo.tools.service_desk,ops_demo.tools.asset_inventory
-  model_endpoint:
-    description: Foundation Model API endpoint used by the app
-    default: databricks-claude-sonnet-5-5
+  model_service:
+    description: Unity Gateway model service used by the app (three-part name)
+    default: system.ai.claude-sonnet-5-5
 
 # Workspace and values: use a Databricks CLI profile (DATABRICKS_CONFIG_PROFILE or -p) and set the
 # variables above in .databricks/bundle/dev/variable-overrides.json (see variable-overrides.json.example).
@@ -97,8 +97,8 @@ resources:
       config:
         command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
         env:
-          - name: MODEL_ENDPOINT
-            value: ${var.model_endpoint}
+          - name: MODEL_SERVICE
+            value: ${var.model_service}
           - name: GENIE_SPACE_ID
             value: ${var.genie_space_id}
           - name: MCP_SERVICES
@@ -106,7 +106,6 @@ resources:
       # User authorization: the app only ever calls Databricks with the signed-in user's token.
       # Its own service principal gets no data or MCP access.
       user_api_scopes:
-        - serving.serving-endpoints
         - dashboards.genie
         - ai-gateway
       permissions:

@@ -21,3 +21,6 @@ __pycache__/
 
 # Local tool config
 .isaac/
+
+# Archived state from earlier deployments
+.archive/

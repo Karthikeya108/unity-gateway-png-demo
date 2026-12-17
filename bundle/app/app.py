@@ -26,7 +26,7 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("ops-assistant")
 
 HOST = "https://" + os.environ["DATABRICKS_HOST"].removeprefix("https://").rstrip("/")
-MODEL = os.environ.get("MODEL_ENDPOINT", "databricks-claude-sonnet-5-5")
+MODEL = os.environ.get("MODEL_SERVICE", "system.ai.claude-sonnet-5-5")  # Unity Gateway model service
 GENIE_SPACE_ID = os.environ["GENIE_SPACE_ID"]
 MCP_SERVICES = [s for s in os.environ.get("MCP_SERVICES", "").split(",") if s]  # catalog.schema.service
 MAX_STEPS = 8
@@ -163,9 +163,10 @@ async def chat(request: Request):
         tools = [GENIE_TOOL] + mcp_tools
 
         for _ in range(MAX_STEPS):
-            r = await http.post(f"{HOST}/serving-endpoints/{MODEL}/invocations",
-                                json={"messages": messages, "tools": tools, "max_tokens": 2000})
+            r = await http.post(f"{HOST}/ai-gateway/mlflow/v1/chat/completions",
+                                json={"model": MODEL, "messages": messages, "tools": tools, "max_tokens": 2000})
             if r.status_code != 200:
+                log.error("model call failed: HTTP %s %s", r.status_code, r.text[:2000])
                 return JSONResponse({"error": f"Model call failed: HTTP {r.status_code} {r.text[:300]}",
                                      "trace": trace, "status": status}, status_code=502)
             choice = r.json()["choices"][0]["message"]
@@ -182,6 +183,7 @@ async def chat(request: Request):
                                     else call_mcp(routes, name, args))
                 except Exception as e:
                     result = {"error": _flatten_error(e)}
+                log.info("tool %s took %d ms", name, (time.perf_counter() - started) * 1000)
                 trace.append({"tool": name, "path": _path_label(name), "args": args,
                               "ms": round((time.perf_counter() - started) * 1000),
                               "result": json.dumps(result, default=str)[:1500]})

@@ -33,6 +33,9 @@
   .path { font-size:12px; color:var(--muted); }
   pre { margin:4px 0 0; font-size:12px; white-space:pre-wrap; word-break:break-word; color:#333; max-height:160px; overflow:auto; }
   .chips { padding:0 12px 10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .pending { color:var(--muted); font-style:italic; }
+  .pending::after { content:''; display:inline-block; width:1.2em; text-align:left; animation:dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content:''; } 25% { content:'.'; } 50% { content:'..'; } 75% { content:'...'; } }
   .chip { background:#eef1f5; border:1px solid var(--line); color:var(--ink); padding:5px 9px; font-size:12px; }
 </style>
 </head>
@@ -74,6 +77,11 @@ function render(md) {  // tiny markdown: tables, bold, line breaks
 function add(role, text) {
   const d = document.createElement('div'); d.className = 'msg ' + role;
   d.innerHTML = role === 'bot' ? render(text) : esc(text); $('log').appendChild(d); $('log').scrollTop = 1e9;
+  return d;
+}
+function busy(on) {
+  $('send').disabled = on; $('q').disabled = on;
+  document.querySelectorAll('.chip').forEach(b => b.disabled = on);
 }
 async function status() {
   const r = await fetch('api/status'); const s = await r.json();
@@ -83,10 +91,17 @@ async function status() {
     + (s.services?.some(x => !x.ok) ? `<div><a href="${s.mcp_page}" target="_blank">Sign in / check access in Unity Gateway → MCPs</a></div>` : '');
 }
 async function ask(q) {
-  add('user', q); history.push({role: 'user', content: q}); $('send').disabled = true;
+  if ($('send').disabled) return;
+  add('user', q); history.push({role: 'user', content: q}); busy(true);
+  const started = Date.now();
+  const pending = add('pending', 'Working on it (Genie and internal tools can take up to a minute) · 0 s');
+  pending.classList.add('bot');
+  const timer = setInterval(() => { pending.textContent =
+    `Working on it (Genie and internal tools can take up to a minute) · ${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
   try {
     const r = await fetch('api/chat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({messages: history})});
     const d = await r.json();
+    clearInterval(timer); pending.remove();
     const answer = d.answer || ('Error: ' + d.error);
     add('bot', answer); history.push({role: 'assistant', content: answer});
     for (const t of d.trace || []) {
@@ -94,8 +109,8 @@ async function ask(q) {
       el.innerHTML = `<b>${esc(t.tool)}</b> <span class="path">${esc(t.path)} · ${t.ms} ms</span><pre>${esc(JSON.stringify(t.args))}\n→ ${esc(t.result)}</pre>`;
       $('trace').prepend(el);
     }
-  } catch (e) { add('bot', 'Error: ' + e); }
-  $('send').disabled = false; status();
+  } catch (e) { clearInterval(timer); pending.remove(); add('bot', 'Error: ' + e); }
+  busy(false); $('q').focus(); status();
 }
 $('f').onsubmit = e => { e.preventDefault(); const q = $('q').value.trim(); if (q) { $('q').value = ''; ask(q); } };
 document.querySelectorAll('.chip').forEach(b => b.onclick = () => ask(b.textContent));
